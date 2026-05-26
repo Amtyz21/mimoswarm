@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint with ruff
+        run: ruff check src tests
+
+      - name: Type-check with mypy
+        run: mypy src/mimoswarm
+        continue-on-error: true
+
+      - name: Run pytest
+        run: pytest --cov=mimoswarm --cov-report=term-missing -v
+
+  smoke-cli:
+    name: Smoke-test CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: mimoswarm version
+        run: mimoswarm version
+      - name: mimoswarm adapter-config
+        run: |
+          mimoswarm adapter-config claude-code
+          mimoswarm adapter-config cursor
+          mimoswarm adapter-config hermes
+          mimoswarm adapter-config codex
